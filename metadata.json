@@ -1,0 +1,6 @@
+{
+  "name": "A.R Growth",
+  "description": "A.R Growth Pvt. Ltd. fintech platform featuring user wallet, investments, VIP tiers, and secure admin panel.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

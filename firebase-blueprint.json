@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "email": { "type": "string" },
+        "mobile": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "referredBy": { "type": "string" },
+        "vipLevel": { "type": "integer" },
+        "kycStatus": { "type": "string", "enum": ["NOT_SUBMITTED", "PENDING", "APPROVED", "REJECTED"] },
+        "status": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"] },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "fullName", "email", "mobile", "kycStatus", "status"]
+    },
+    "UserWallet": {
+      "title": "UserWallet",
+      "description": "Financial ledger wallet for user balance",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "availableBalance": { "type": "number" },
+        "pendingBalance": { "type": "number" },
+        "totalDeposited": { "type": "number" },
+        "totalWithdrawn": { "type": "number" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "availableBalance", "pendingBalance"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial transaction ledger entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["DEPOSIT", "WITHDRAWAL", "PLAN_INVEST", "REWARD", "COMMISSION"] },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "SUCCESS", "FAILED", "PROCESSING", "REJECTED"] },
+        "description": { "type": "string" },
+        "referenceId": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "type", "amount", "status"]
+    },
+    "KycRecord": {
+      "title": "KycRecord",
+      "description": "KYC identity verification record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "documentType": { "type": "string", "enum": ["AADHAAR", "PAN", "PASSPORT"] },
+        "documentNumber": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "rejectionReason": { "type": "string" },
+        "address": { "type": "string" },
+        "submittedAt": { "type": "string" },
+        "reviewedAt": { "type": "string" }
+      },
+      "required": ["userId", "fullName", "documentType", "documentNumber", "status"]
+    },
+    "GrowthPlan": {
+      "title": "GrowthPlan",
+      "description": "Financial portfolio growth plan",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "minAmount": { "type": "number" },
+        "durationDays": { "type": "integer" },
+        "expectedReturnRate": { "type": "number" },
+        "riskLevel": { "type": "string" },
+        "active": { "type": "boolean" },
+        "terms": { "type": "string" }
+      },
+      "required": ["id", "title", "minAmount", "durationDays", "active"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "User withdrawal request",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "amount": { "type": "number" },
+        "payoutMethod": { "type": "string", "enum": ["BANK_TRANSFER", "UPI"] },
+        "payoutDetails": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "REVIEW", "PROCESSING", "COMPLETED", "REJECTED"] },
+        "rejectionReason": { "type": "string" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "amount", "payoutMethod", "payoutDetails", "status"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "User support ticket",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "category": { "type": "string" },
+        "subject": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "IN_PROGRESS", "RESOLVED", "CLOSED"] },
+        "lastMessage": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "category", "subject", "status"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "System or user notification",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["ACCOUNT", "PAYMENT", "WITHDRAWAL", "SECURITY", "ANNOUNCEMENT"] },
+        "isRead": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "title", "body", "category", "isRead"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Security and administrative audit trail",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "adminId": { "type": "string" },
+        "action": { "type": "string" },
+        "targetUserId": { "type": "string" },
+        "details": { "type": "string" },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "adminId", "action", "details"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles"
+    },
+    "/wallets/{userId}": {
+      "schema": { "$ref": "#/entities/UserWallet" },
+      "description": "User wallet ledgers"
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Financial transaction ledger"
+    },
+    "/kyc/{userId}": {
+      "schema": { "$ref": "#/entities/KycRecord" },
+      "description": "KYC identity records"
+    },
+    "/plans/{planId}": {
+      "schema": { "$ref": "#/entities/GrowthPlan" },
+      "description": "Official financial growth products"
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "User withdrawal requests"
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Support help desk tickets"
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "User and system announcements"
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Administrative audit trail"
+    }
+  }
+}
