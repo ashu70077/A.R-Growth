@@ -262,7 +262,7 @@ fun LuckyWheelDialog(
     AlertDialog(
         onDismissRequest = { if (!isSpinning) onDismiss() },
         title = {
-            Text("A.R Growth Lucky Wheel", color = TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Text("A.R Mart Lucky Wheel", color = TextPrimary, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
         },
         text = {
             Column(

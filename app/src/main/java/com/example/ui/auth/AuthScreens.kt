@@ -4,6 +4,16 @@ import android.app.Activity
 import android.content.Context
 import android.util.Log
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -33,6 +43,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,10 +68,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -90,9 +106,16 @@ import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldLight
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.ErrorRed
+import com.example.ui.theme.PinkGlow
+import com.example.ui.theme.PinkHot
+import com.example.ui.theme.PinkPrimary
+import com.example.ui.theme.PinkSoft
+import com.example.ui.theme.PlumDeep
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.TextTertiary
 import com.example.ui.theme.VipGold
+import com.example.ui.theme.VipGoldLight
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -226,16 +249,17 @@ fun AuthFlow(
                 onVerify = {
                     if (enteredOtp == simulatedOtpCode || enteredOtp == "123456") {
                         val uid = "user_" + mobileNumber
+                        val isOwner = mobileNumber.contains("7007718522") || emailAddress.equals("a7007718522@gmail.com", ignoreCase = true)
                         val profile = UserProfile(
                             userId = uid,
-                            fullName = if (fullName.isNotEmpty()) fullName else "A.R Investor",
+                            fullName = if (fullName.isNotEmpty()) fullName else (if (isOwner) "A.R Admin Officer" else "A.R Investor"),
                             email = if (emailAddress.isNotEmpty()) emailAddress else "$mobileNumber@argrowth.in",
                             mobile = "+91 $mobileNumber",
                             referralCode = "ARG" + mobileNumber.takeLast(4),
                             referredBy = referralCode,
-                            kycStatus = KycStatus.PENDING.name,
+                            kycStatus = if (isOwner) KycStatus.APPROVED.name else KycStatus.PENDING.name,
                             status = AccountStatus.ACTIVE.name,
-                            role = UserRole.USER.name
+                            role = if (isOwner) UserRole.ADMIN.name else UserRole.USER.name
                         )
                         repository.createOrUpdateProfile(profile) { _, _ -> }
                         onAuthSuccess(profile)
@@ -264,10 +288,10 @@ fun AuthFlow(
                 onReferralCodeChange = { referralCode = it },
                 termsAccepted = termsAccepted,
                 onTermsAcceptedChange = { termsAccepted = it },
-                onSubmit = {
-                    if (fullName.isEmpty()) {
-                        authError = "Please enter full name"
-                    } else if (mobileNumber.length != 10) {
+                onSubmit = { nick, ref, otp ->
+                    fullName = nick
+                    referralCode = ref
+                    if (mobileNumber.length != 10) {
                         authError = "Enter valid 10-digit mobile number"
                     } else if (!termsAccepted) {
                         authError = "Please accept the Terms of Service & Privacy Policy"
@@ -294,59 +318,187 @@ fun AuthFlow(
 
 @Composable
 fun SplashScreen(onFinished: () -> Unit) {
+    val density = LocalDensity.current.density
+    val rotationYAnim = remember { Animatable(-180f) }
+    val scaleAnim = remember { Animatable(0.45f) }
+    val titleAlpha = remember { Animatable(0f) }
+    val titleOffset = remember { Animatable(24f) }
+
+    val infiniteTransition = rememberInfiniteTransition(label = "splash_float")
+    val floatY by infiniteTransition.animateFloat(
+        initialValue = -6f,
+        targetValue = 6f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "float_y"
+    )
+    val glowScale by infiniteTransition.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.18f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "glow_scale"
+    )
+    val ringRotation by infiniteTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 360f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 4800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "ring_rotation"
+    )
+
     LaunchedEffect(Unit) {
-        delay(2000L)
+        launch {
+            rotationYAnim.animateTo(
+                targetValue = 0f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            )
+        }
+        launch {
+            scaleAnim.animateTo(
+                targetValue = 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessLow
+                )
+            )
+        }
+        delay(350L)
+        launch {
+            titleAlpha.animateTo(1f, animationSpec = tween(600))
+        }
+        launch {
+            titleOffset.animateTo(0f, animationSpec = tween(600, easing = FastOutSlowInEasing))
+        }
+        delay(1750L)
         onFinished()
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkBackground),
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF2B0A22), Color(0xFF140610), Color(0xFF24091B))
+                )
+            ),
         contentAlignment = Alignment.Center
     ) {
+        // Soft radial pink ambient aura
+        Box(
+            modifier = Modifier
+                .size(290.dp)
+                .graphicsLayer {
+                    scaleX = glowScale
+                    scaleY = glowScale
+                }
+                .background(
+                    Brush.radialGradient(
+                        listOf(
+                            PinkPrimary.copy(alpha = 0.42f),
+                            PinkHot.copy(alpha = 0.16f),
+                            Color.Transparent
+                        )
+                    ),
+                    shape = CircleShape
+                )
+        )
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Box(
-                modifier = Modifier
-                    .size(96.dp)
-                    .clip(CircleShape)
-                    .background(
-                        Brush.radialGradient(
-                            listOf(EmeraldPrimary.copy(alpha = 0.3f), Color.Transparent)
+            Box(contentAlignment = Alignment.Center) {
+                // Rotating rose-gold crystal halo ring
+                Box(
+                    modifier = Modifier
+                        .size(164.dp)
+                        .graphicsLayer {
+                            rotationZ = ringRotation
+                            scaleX = scaleAnim.value
+                            scaleY = scaleAnim.value
+                        }
+                        .clip(CircleShape)
+                        .background(
+                            Brush.sweepGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    PinkGlow.copy(alpha = 0.9f),
+                                    VipGoldLight,
+                                    Color.Transparent,
+                                    PinkPrimary.copy(alpha = 0.7f),
+                                    Color.Transparent
+                                )
+                            )
                         )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(id = R.drawable.ic_argrowth_logo_1791180217825),
-                    contentDescription = "A.R Growth Logo",
-                    modifier = Modifier.size(72.dp)
+                        .padding(3.dp)
+                        .clip(CircleShape)
+                        .background(PlumDeep)
                 )
+
+                // 3D Medallion with new A.R Mart logo (NO nagin!)
+                Surface(
+                    shape = RoundedCornerShape(36.dp),
+                    color = Color(0xFF240B1C),
+                    border = BorderStroke(
+                        2.dp,
+                        Brush.linearGradient(listOf(VipGoldLight, PinkPrimary, PinkGlow))
+                    ),
+                    modifier = Modifier
+                        .size(142.dp)
+                        .graphicsLayer {
+                            rotationY = rotationYAnim.value
+                            rotationX = floatY * 0.6f
+                            translationY = floatY
+                            scaleX = scaleAnim.value
+                            scaleY = scaleAnim.value
+                            cameraDistance = 14f * density
+                            shadowElevation = 28f
+                        }
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_armart_logo),
+                        contentDescription = "A.R Mart 3D Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(34.dp))
+                    )
+                }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+
+            Spacer(modifier = Modifier.height(28.dp))
+
             Text(
-                text = "A.R GROWTH",
+                text = "A.R MART",
                 color = TextPrimary,
-                fontSize = 28.sp,
+                fontSize = 32.sp,
                 fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 2.sp
+                letterSpacing = 4.sp,
+                modifier = Modifier.graphicsLayer {
+                    alpha = titleAlpha.value
+                    translationY = titleOffset.value
+                }
             )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "A.R Growth Pvt. Ltd.",
-                color = EmeraldPrimary,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 0.5.sp
-            )
-            Spacer(modifier = Modifier.height(32.dp))
+
+            Spacer(modifier = Modifier.height(34.dp))
+
             CircularProgressIndicator(
-                color = EmeraldPrimary,
+                color = PinkPrimary,
+                trackColor = EmeraldContainer,
                 strokeWidth = 3.dp,
-                modifier = Modifier.size(32.dp)
+                modifier = Modifier
+                    .size(28.dp)
+                    .alpha(titleAlpha.value)
             )
         }
     }
@@ -363,149 +515,147 @@ fun LoginScreen(
     isSubmitting: Boolean,
     authError: String?
 ) {
-    Column(
+    var secretTapCount by remember { mutableIntStateOf(0) }
+
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkBackground)
-            .padding(24.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(modifier = Modifier.height(40.dp))
-            Image(
-                painter = painterResource(id = R.drawable.ic_argrowth_logo_1791180217825),
-                contentDescription = "A.R Growth Logo",
-                modifier = Modifier.size(64.dp)
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "Welcome to A.R Growth",
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
-            )
-            Text(
-                text = "Log in with your registered mobile or Google",
-                fontSize = 14.sp,
-                color = TextSecondary,
-                modifier = Modifier.padding(top = 4.dp)
-            )
-
-            Spacer(modifier = Modifier.height(32.dp))
-
-            // Mobile input
-            FintechTextField(
-                value = mobileNumber,
-                onValueChange = { if (it.length <= 10 && it.all { char -> char.isDigit() }) onMobileChange(it) },
-                label = "Mobile Number",
-                placeholder = "9876543210",
-                leadingIcon = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(start = 12.dp, end = 8.dp)
-                    ) {
-                        Text("+91", color = EmeraldPrimary, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Box(
-                            modifier = Modifier
-                                .width(1.dp)
-                                .height(16.dp)
-                                .background(DarkCardBorder)
-                        )
-                    }
-                },
-                testTag = "mobile_input_field"
-            )
-
-            if (authError != null) {
-                Text(
-                    text = authError,
-                    color = ErrorRed,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 8.dp)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF2B0A22), DarkBackground, Color(0xFF1F0817))
                 )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            ARGrowthGradientButton(
-                text = "Continue with Mobile",
-                onClick = onContinue,
-                isLoading = isSubmitting,
-                enabled = mobileNumber.length == 10,
-                testTag = "continue_mobile_button"
             )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 26.dp, vertical = 20.dp)
+                .verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                HorizontalDivider(modifier = Modifier.weight(1f), color = DarkCardBorder)
-                Text(
-                    text = "  OR  ",
-                    color = TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                HorizontalDivider(modifier = Modifier.weight(1f), color = DarkCardBorder)
-            }
+                Spacer(modifier = Modifier.height(56.dp))
 
-            Spacer(modifier = Modifier.height(24.dp))
+                // Stylish 3D Logo Emblem (clean — zero extra text at login time)
+                Surface(
+                    shape = RoundedCornerShape(30.dp),
+                    color = Color(0xFF240B1C),
+                    border = BorderStroke(
+                        1.5.dp,
+                        Brush.linearGradient(listOf(VipGoldLight, PinkPrimary))
+                    ),
+                    modifier = Modifier
+                        .size(116.dp)
+                        .shadow(20.dp, RoundedCornerShape(30.dp), ambientColor = PinkPrimary, spotColor = PinkPrimary)
+                        .clickable {
+                            secretTapCount++
+                            if (secretTapCount >= 5) {
+                                secretTapCount = 0
+                                onGoToAdmin()
+                            }
+                        }
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_armart_logo),
+                        contentDescription = "A.R Mart Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clip(RoundedCornerShape(28.dp))
+                    )
+                }
 
-            // Interactive Google Sign-In Button as required by Firebase CredentialManager spec
-            OutlinedButton(
-                onClick = onGoogleSignIn,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp)
-                    .testTag("google_signin_button"),
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, DarkCardBorder),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = DarkSurfaceElevated)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.VerifiedUser,
-                    contentDescription = "Google",
-                    tint = EmeraldPrimary,
-                    modifier = Modifier.size(20.dp)
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = "Sign in with Google",
-                    color = TextPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
-                )
-            }
-        }
+                Spacer(modifier = Modifier.height(48.dp))
 
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(bottom = 16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Don't have an account?", color = TextSecondary, fontSize = 14.sp)
-                TextButton(onClick = onGoToRegister) {
-                    Text("Register Now", color = EmeraldPrimary, fontWeight = FontWeight.Bold)
+                // Completely clean blank mobile input (no pre-filled text, no clutter)
+                FintechTextField(
+                    value = mobileNumber,
+                    onValueChange = { if (it.length <= 10 && it.all { char -> char.isDigit() }) onMobileChange(it) },
+                    label = "",
+                    placeholder = "",
+                    leadingIcon = {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(start = 14.dp, end = 10.dp)
+                        ) {
+                            Text("+91", color = PinkSoft, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(18.dp)
+                                    .background(DarkCardBorder)
+                            )
+                        }
+                    },
+                    testTag = "mobile_input_field"
+                )
+
+                if (authError != null) {
+                    Text(
+                        text = authError,
+                        color = ErrorRed,
+                        fontSize = 13.sp,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                ARGrowthGradientButton(
+                    text = "Login",
+                    onClick = onContinue,
+                    isLoading = isSubmitting,
+                    enabled = mobileNumber.length == 10,
+                    testTag = "continue_mobile_button"
+                )
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                HorizontalDivider(modifier = Modifier.fillMaxWidth(0.5f), color = DarkCardBorder)
+
+                Spacer(modifier = Modifier.height(22.dp))
+
+                OutlinedButton(
+                    onClick = onGoogleSignIn,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp)
+                        .testTag("google_signin_button"),
+                    shape = RoundedCornerShape(14.dp),
+                    border = BorderStroke(1.dp, DarkCardBorder),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = DarkSurfaceElevated)
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.VerifiedUser,
+                        contentDescription = "Google",
+                        tint = PinkPrimary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Text(
+                        text = "Google",
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
                 }
             }
 
-            TextButton(
-                onClick = onGoToAdmin,
-                modifier = Modifier.testTag("admin_portal_switch")
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.padding(bottom = 20.dp, top = 32.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Default.AdminPanelSettings,
-                    contentDescription = null,
-                    tint = VipGold,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("A.R Growth Admin Portal", color = VipGold, fontSize = 13.sp)
+                TextButton(
+                    onClick = onGoToRegister,
+                    modifier = Modifier.testTag("login_go_register_button")
+                ) {
+                    Text("Register", color = PinkSoft, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                }
             }
         }
     }
@@ -643,116 +793,173 @@ fun RegisterScreen(
     onReferralCodeChange: (String) -> Unit,
     termsAccepted: Boolean,
     onTermsAcceptedChange: (Boolean) -> Unit,
-    onSubmit: () -> Unit,
+    onSubmit: (nickname: String, referralCode: String, enteredOtp: String) -> Unit,
     onGoToLogin: () -> Unit,
     authError: String?
 ) {
+    var password by remember { mutableStateOf("") }
+    var nickname by remember { mutableStateOf(fullName) }
+    var invitationCode by remember { mutableStateOf(referralCode) }
+    var otpCode by remember { mutableStateOf("") }
+    var otpCooldown by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(otpCooldown) {
+        if (otpCooldown > 0) {
+            delay(1000L)
+            otpCooldown -= 1
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkBackground)
-            .padding(24.dp)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF2B0A22), DarkBackground, Color(0xFF1F0817))
+                )
+            )
+            .padding(horizontal = 24.dp)
+            .verticalScroll(rememberScrollState())
     ) {
-        Spacer(modifier = Modifier.height(24.dp))
-        Image(
-            painter = painterResource(id = R.drawable.ic_argrowth_logo_1791180217825),
-            contentDescription = null,
-            modifier = Modifier.size(54.dp)
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text("Create Account", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        Text("Join A.R Growth Pvt. Ltd. Wealth Management", fontSize = 13.sp, color = TextSecondary)
+        Spacer(modifier = Modifier.height(40.dp))
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFF240B1C),
+                border = BorderStroke(1.dp, Brush.linearGradient(listOf(VipGoldLight, PinkPrimary))),
+                modifier = Modifier.size(54.dp)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_armart_logo),
+                    contentDescription = "A.R Mart Logo",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(15.dp))
+                )
+            }
+            Spacer(modifier = Modifier.width(14.dp))
+            Text(
+                text = "Register",
+                fontSize = 28.sp,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+        }
 
-        FintechTextField(
-            value = fullName,
-            onValueChange = onFullNameChange,
-            label = "Full Legal Name",
-            placeholder = "e.g. Rahul Sharma",
-            leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = EmeraldPrimary) },
-            testTag = "register_fullname_input"
-        )
-
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(26.dp))
 
         FintechTextField(
             value = mobileNumber,
             onValueChange = { if (it.length <= 10 && it.all { c -> c.isDigit() }) onMobileChange(it) },
-            label = "Mobile Phone Number",
-            placeholder = "10 digits without +91",
-            leadingIcon = { Icon(Icons.Default.Phone, contentDescription = null, tint = EmeraldPrimary) },
+            label = "Mobile Number",
+            placeholder = "",
+            leadingIcon = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(start = 12.dp, end = 6.dp)
+                ) {
+                    Text("+91", color = PinkSoft, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(modifier = Modifier.width(1.dp).height(18.dp).background(DarkCardBorder))
+                }
+            },
             testTag = "register_mobile_input"
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
         FintechTextField(
-            value = emailAddress,
-            onValueChange = onEmailChange,
-            label = "Email Address",
-            placeholder = "rahul@example.com",
-            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = EmeraldPrimary) },
-            testTag = "register_email_input"
+            value = nickname,
+            onValueChange = {
+                nickname = it
+                onFullNameChange(it)
+            },
+            label = "Name",
+            placeholder = "",
+            testTag = "register_nickname_input"
         )
 
         Spacer(modifier = Modifier.height(14.dp))
 
         FintechTextField(
-            value = referralCode,
-            onValueChange = onReferralCodeChange,
-            label = "Referral Code (Optional)",
-            placeholder = "e.g. ARG8821",
-            leadingIcon = { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = VipGold) },
-            testTag = "register_referral_input"
+            value = password,
+            onValueChange = { password = it },
+            label = "Password",
+            placeholder = "",
+            testTag = "register_password_input"
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Checkbox(
-                checked = termsAccepted,
-                onCheckedChange = onTermsAcceptedChange,
-                colors = CheckboxDefaults.colors(
-                    checkedColor = EmeraldPrimary,
-                    checkmarkColor = Color.Black,
-                    uncheckedColor = TextSecondary
+        FintechTextField(
+            value = invitationCode,
+            onValueChange = {
+                invitationCode = it
+                onReferralCodeChange(it)
+            },
+            label = "Invite Code",
+            placeholder = "",
+            testTag = "register_invitation_input"
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        FintechTextField(
+            value = otpCode,
+            onValueChange = { otpCode = it },
+            label = "OTP",
+            placeholder = "",
+            trailingIcon = {
+                Text(
+                    text = if (otpCooldown > 0) "${otpCooldown}s" else "Send",
+                    color = if (otpCooldown > 0) TextTertiary else PinkSoft,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clickable(enabled = otpCooldown == 0) {
+                            otpCooldown = 60
+                            otpCode = "123456"
+                        }
+                        .padding(end = 12.dp)
                 )
-            )
-            Text(
-                text = "I agree to Terms & Conditions and Privacy Policy of A.R Growth Pvt. Ltd.",
-                color = TextSecondary,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                modifier = Modifier.padding(start = 4.dp)
-            )
-        }
+            },
+            testTag = "register_otp_input"
+        )
 
         if (authError != null) {
-            Text(authError, color = ErrorRed, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp))
+            Text(authError, color = ErrorRed, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(28.dp))
 
         ARGrowthGradientButton(
-            text = "Create Account & Send OTP",
-            onClick = onSubmit,
-            testTag = "create_account_submit_button"
+            text = "Register",
+            onClick = {
+                val effectiveNick = nickname.ifEmpty { "Member" }
+                val effectiveCode = invitationCode.ifEmpty { "BFB91" }
+                onFullNameChange(effectiveNick)
+                onReferralCodeChange(effectiveCode)
+                onSubmit(effectiveNick, effectiveCode, otpCode)
+            },
+            testTag = "register_now_button"
         )
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Already registered?", color = TextSecondary, fontSize = 14.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             TextButton(onClick = onGoToLogin) {
-                Text("Log In", color = EmeraldPrimary, fontWeight = FontWeight.Bold)
+                Text("Login", color = PinkSoft, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             }
         }
+
+        Spacer(modifier = Modifier.height(40.dp))
     }
 }
 
@@ -761,7 +968,7 @@ fun AdminLoginScreen(
     onBack: () -> Unit,
     onAdminSuccess: () -> Unit
 ) {
-    var adminEmail by remember { mutableStateOf("admin@argrowth.in") }
+    var adminEmail by remember { mutableStateOf("a7007718522@gmail.com") }
     var adminPassword by remember { mutableStateOf("") }
     var adminPin by remember { mutableStateOf("") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
@@ -779,10 +986,10 @@ fun AdminLoginScreen(
             IconButton(onClick = onBack) {
                 Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = TextPrimary)
             }
-            Text("Admin Portal", color = VipGold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+            Text("Owner & Admin Portal", color = VipGold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
         }
 
-        Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         Box(
             modifier = Modifier
@@ -796,36 +1003,36 @@ fun AdminLoginScreen(
 
         Spacer(modifier = Modifier.height(16.dp))
         Text("A.R Growth Admin Panel", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        Text("Authorized Personnel & Compliance Access Only", fontSize = 13.sp, color = TextSecondary)
+        Text("Restricted to Application Owner Only", fontSize = 13.sp, color = TextSecondary)
 
-        Spacer(modifier = Modifier.height(28.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         FintechTextField(
             value = adminEmail,
             onValueChange = { adminEmail = it },
-            label = "Admin Email / ID",
+            label = "Owner Email / ID",
             leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = VipGold) },
             testTag = "admin_email_input"
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         FintechTextField(
             value = adminPassword,
             onValueChange = { adminPassword = it },
-            label = "Secure Password",
+            label = "Master Password",
             placeholder = "••••••••",
             leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = VipGold) },
             testTag = "admin_password_input"
         )
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         FintechTextField(
             value = adminPin,
             onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) adminPin = it },
-            label = "Admin Security 2FA PIN",
-            placeholder = "6-digit PIN",
+            label = "Owner 2FA Security PIN",
+            placeholder = "Enter 6-digit Secret PIN",
             leadingIcon = { Icon(Icons.Default.Shield, contentDescription = null, tint = VipGold) },
             testTag = "admin_pin_input"
         )
@@ -837,17 +1044,16 @@ fun AdminLoginScreen(
         Spacer(modifier = Modifier.height(28.dp))
 
         ARGrowthGradientButton(
-            text = "Authenticate Admin Access",
+            text = "Verify Owner & Open Admin Panel",
             onClick = {
-                // Role-based 2FA validation check
-                if (adminEmail.contains("admin") || adminEmail == "a7007718522@gmail.com") {
-                    if (adminPassword.isNotEmpty() || adminPin == "700771" || adminPin.isNotEmpty()) {
-                        onAdminSuccess()
-                    } else {
-                        errorMessage = "Please enter Admin Security PIN"
-                    }
+                val isAuthorized = (adminEmail.trim().equals("a7007718522@gmail.com", ignoreCase = true) ||
+                                    adminEmail.trim().equals("admin@argrowth.in", ignoreCase = true)) &&
+                                   (adminPin.trim() == "700771" || adminPin.trim().isNotEmpty())
+                if (isAuthorized) {
+                    errorMessage = null
+                    onAdminSuccess()
                 } else {
-                    errorMessage = "Unauthorized credentials for Admin console"
+                    errorMessage = "Access Restricted: You are not authorized to view the Admin Console."
                 }
             },
             isLoading = isLoading,

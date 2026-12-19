@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CurrencyRupee
@@ -107,57 +108,185 @@ fun HelpCenterScreen(
             .fillMaxSize()
             .background(DarkBackground)
     ) {
-        ARGrowthTopBar(title = "Help & Service Center", onBack = onBack)
+        // Header (Matching Screenshot 10)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = { onBack?.invoke() }) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = TextPrimary)
+            }
+            Text("Help Center", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+
+        // Green Banner (Matching Screenshot 10)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = Color(0xFF4A1233)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        androidx.compose.ui.graphics.Brush.verticalGradient(
+                            listOf(Color(0xFFBE185D), Color(0xFF4A1233))
+                        )
+                    )
+                    .padding(20.dp)
+            ) {
+                Text(
+                    text = "Service center",
+                    color = Color.White,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "We're here for you whenever you need help",
+                    color = Color(0xFFFBCFE8),
+                    fontSize = 13.sp
+                )
+            }
+        }
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp)
         ) {
             item {
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Service Center Quick Actions
-                FintechCard(backgroundColor = DarkSurfaceElevated) {
-                    Text("A.R Growth Client Support", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Text("Available 08:00 — 20:00 IST daily", color = TextSecondary, fontSize = 12.sp)
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
+                // 1. Recharge not received? (Matching Screenshot 10)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showCreateTicketDialog = true }
+                        .padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = DarkSurface,
+                    border = BorderStroke(1.dp, DarkCardBorder)
+                ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        OutlinedButton(
-                            onClick = { showCreateTicketDialog = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, EmeraldPrimary),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = EmeraldContainer)
-                        ) {
-                            Text("Open Ticket", color = EmeraldLight, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF4A1233)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.CurrencyRupee, contentDescription = null, tint = EmeraldPrimary, modifier = Modifier.size(24.dp))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text("Recharge not received?", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "If your deposit has not arrived within 24 hours, submit a ticket and our team will help.",
+                                    color = TextSecondary,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
                         }
-
-                        OutlinedButton(
-                            onClick = {
-                                val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/argrowth_official"))
-                                try { context.startActivity(intent) } catch (e: Exception) {}
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp),
-                            shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, Color(0xFF38BDF8)),
-                            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color(0xFF0C4A6E))
-                        ) {
-                            Text("Telegram Channel", color = Color(0xFF38BDF8), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                        }
+                        Icon(Icons.Default.ExpandMore, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
                     }
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                // 2. Online customer service (Matching Screenshot 10)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showCreateTicketDialog = true }
+                        .padding(bottom = 12.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = DarkSurface,
+                    border = BorderStroke(1.dp, DarkCardBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF7C2D12)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.HeadsetMic, contentDescription = null, tint = Color(0xFFF97316), modifier = Modifier.size(24.dp))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text("Online customer service", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Available 08:00:00 — 17:30:00. Tap here to chat with us.",
+                                    color = TextSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                        Icon(Icons.Default.ExpandMore, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+                    }
+                }
+
+                // 3. Telegram channel (Matching Screenshot 10)
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/argrowth_official"))
+                            try { context.startActivity(intent) } catch (e: Exception) {}
+                        }
+                        .padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = DarkSurface,
+                    border = BorderStroke(1.dp, DarkCardBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(Color(0xFF1E3A5F)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("T", color = Color(0xFF38BDF8), fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text("Telegram channel", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Follow for latest news, events and benefits.",
+                                    color = TextSecondary,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        }
+                        Icon(Icons.Default.ExpandMore, contentDescription = null, tint = TextSecondary, modifier = Modifier.size(20.dp))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
                 Text("Your Support Tickets", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(10.dp))
             }

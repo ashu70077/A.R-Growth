@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/ic_argrowth_logo_1791180217825"
+        android:drawable="@drawable/img_armart_logo"
         android:gravity="center" />
 </layer-list>

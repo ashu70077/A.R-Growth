@@ -49,6 +49,7 @@ import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceElevated
 import com.example.ui.theme.DarkSurfaceVariant
 import com.example.ui.theme.EmeraldContainer
+import com.example.ui.theme.EmeraldDark
 import com.example.ui.theme.EmeraldLight
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.ErrorRed
@@ -158,9 +159,9 @@ fun ARGrowthGradientButton(
     testTag: String = "primary_button"
 ) {
     val brush = if (enabled) {
-        Brush.horizontalGradient(listOf(EmeraldPrimary, EmeraldLight))
+        Brush.horizontalGradient(listOf(EmeraldDark, EmeraldPrimary, EmeraldLight))
     } else {
-        Brush.horizontalGradient(listOf(Color(0xFF334155), Color(0xFF1E293B)))
+        Brush.horizontalGradient(listOf(Color(0xFF421C35), Color(0xFF2D1224)))
     }
 
     Box(
@@ -176,7 +177,7 @@ fun ARGrowthGradientButton(
         if (isLoading) {
             CircularProgressIndicator(
                 modifier = Modifier.size(24.dp),
-                color = Color.Black,
+                color = Color.White,
                 strokeWidth = 2.5.dp
             )
         } else {
@@ -188,14 +189,14 @@ fun ARGrowthGradientButton(
                     Icon(
                         imageVector = leadingIcon,
                         contentDescription = null,
-                        tint = if (enabled) Color(0xFF031A0D) else TextSecondary,
+                        tint = if (enabled) Color.White else TextSecondary,
                         modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                 }
                 Text(
                     text = text,
-                    color = if (enabled) Color(0xFF031A0D) else TextSecondary,
+                    color = if (enabled) Color.White else TextSecondary,
                     fontWeight = FontWeight.Bold,
                     fontSize = 16.sp
                 )

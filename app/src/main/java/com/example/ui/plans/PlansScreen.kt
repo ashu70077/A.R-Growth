@@ -1,6 +1,8 @@
 package com.example.ui.plans
 
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,22 +18,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ScrollableTabRow
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,29 +42,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.model.GrowthPlan
+import com.example.data.model.InvestmentProduct
 import com.example.data.model.UserWallet
 import com.example.data.repository.ARGrowthRepository
-import com.example.ui.common.ARGrowthGradientButton
-import com.example.ui.common.ARGrowthTopBar
-import com.example.ui.common.FintechCard
 import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkCardBorder
 import com.example.ui.theme.DarkSurface
 import com.example.ui.theme.DarkSurfaceElevated
-import com.example.ui.theme.DarkSurfaceVariant
 import com.example.ui.theme.EmeraldContainer
+import com.example.ui.theme.EmeraldDark
 import com.example.ui.theme.EmeraldLight
 import com.example.ui.theme.EmeraldPrimary
+import com.example.ui.theme.PinkHot
+import com.example.ui.theme.PinkPrimary
+import com.example.ui.theme.PinkSoft
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VipGold
-import com.example.ui.theme.VipGoldContainer
+import com.example.ui.theme.VipGoldDark
+import com.example.ui.theme.VipGoldLight
 import java.util.Locale
 
 @Composable
@@ -74,246 +80,275 @@ fun PlansScreen(
     wallet: UserWallet?,
     plans: List<GrowthPlan>,
     repository: ARGrowthRepository,
+    onNavigateToSupport: () -> Unit = {},
+    onNavigateToDeposit: () -> Unit = {},
     onBack: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     var selectedCategoryIndex by remember { mutableIntStateOf(0) }
-    val categories = listOf("Steady", "Benefits", "Event")
+    val categories = listOf("Normal", "VIP", "All")
     val selectedCategory = categories[selectedCategoryIndex]
 
-    val filteredPlans = plans.filter { it.category.equals(selectedCategory, ignoreCase = true) }
-        .ifEmpty { plans }
+    val allProducts = remember { repository.getInvestmentProducts() }
+    val normalCount = remember(allProducts) { allProducts.count { !it.isVip } }
+    val vipCount = remember(allProducts) { allProducts.count { it.isVip } }
 
-    var selectedPlanToInvest by remember { mutableStateOf<GrowthPlan?>(null) }
-    var isInvesting by remember { mutableStateOf(false) }
-    var investResult by remember { mutableStateOf<String?>(null) }
+    val filteredProducts = remember(allProducts, selectedCategory) {
+        when (selectedCategory) {
+            "Normal" -> allProducts.filter { !it.isVip }
+            "VIP" -> allProducts.filter { it.isVip }
+            else -> allProducts
+        }
+    }
+
+    var selectedProductToInvest by remember { mutableStateOf<InvestmentProduct?>(null) }
+    var showInsufficientBalanceDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(DarkBackground)
-    ) {
-        ARGrowthTopBar(title = "Growth Portfolios", onBack = onBack)
-
-        ScrollableTabRow(
-            selectedTabIndex = selectedCategoryIndex,
-            containerColor = DarkBackground,
-            contentColor = EmeraldPrimary,
-            edgePadding = 20.dp,
-            indicator = { tabPositions ->
-                TabRowDefaults.SecondaryIndicator(
-                    Modifier.tabIndicatorOffset(tabPositions[selectedCategoryIndex]),
-                    color = EmeraldPrimary
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFF280A20), DarkBackground, DarkBackground)
                 )
-            },
-            divider = {}
+            )
+            .padding(bottom = 72.dp)
+    ) {
+        // --- TOP BAR ---
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            categories.forEachIndexed { index, cat ->
-                Tab(
-                    selected = selectedCategoryIndex == index,
-                    onClick = { selectedCategoryIndex = index },
-                    text = {
-                        Text(
-                            text = cat,
-                            color = if (selectedCategoryIndex == index) EmeraldPrimary else TextSecondary,
-                            fontWeight = if (selectedCategoryIndex == index) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
+            IconButton(
+                onClick = { onBack?.invoke() },
+                modifier = Modifier.testTag("plans_back_button")
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Back",
+                    tint = TextPrimary
+                )
+            }
+
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "A.R Mart Plans",
+                    color = TextPrimary,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    text = "$normalCount Normal • $vipCount VIP Verified Plans",
+                    color = PinkSoft,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            IconButton(
+                onClick = onNavigateToSupport,
+                modifier = Modifier.testTag("plans_support_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Headphones,
+                    contentDescription = "Support",
+                    tint = PinkSoft
                 )
             }
         }
 
+        // --- SEPARATED TABS: Normal | VIP | All ---
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            categories.forEachIndexed { index, cat ->
+                val isSelected = selectedCategoryIndex == index
+                val countLabel = when (cat) {
+                    "Normal" -> "Normal ($normalCount)"
+                    "VIP" -> "VIP ($vipCount)"
+                    else -> "All (${allProducts.size})"
+                }
+                val isVipTab = cat == "VIP"
+
+                Box(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(48.dp)
+                            .clickable { selectedCategoryIndex = index }
+                            .testTag("invest_tab_$cat"),
+                        shape = RoundedCornerShape(24.dp),
+                        color = when {
+                            isSelected && isVipTab -> VipGold
+                            isSelected -> PinkPrimary
+                            else -> DarkSurfaceElevated
+                        },
+                        border = BorderStroke(
+                            1.dp,
+                            when {
+                                isSelected && isVipTab -> VipGoldLight
+                                isSelected -> PinkSoft
+                                isVipTab -> VipGold.copy(alpha = 0.5f)
+                                else -> DarkCardBorder
+                            }
+                        )
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        ) {
+                            if (isVipTab) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = if (isSelected) Color(0xFF281800) else VipGold,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                            }
+                            Text(
+                                text = countLabel,
+                                color = when {
+                                    isSelected && isVipTab -> Color(0xFF281800)
+                                    isSelected -> Color.White
+                                    isVipTab -> VipGoldLight
+                                    else -> TextSecondary
+                                },
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    }
+
+                    if (isVipTab) {
+                        Surface(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 0.dp, end = 6.dp),
+                            shape = RoundedCornerShape(6.dp),
+                            color = PinkHot
+                        ) {
+                            Text(
+                                text = "HOT",
+                                color = Color.White,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- SECTION HEADER ---
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(16.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(if (selectedCategory == "VIP") VipGold else PinkPrimary)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = when (selectedCategory) {
+                        "Normal" -> "Normal Starter Plans"
+                        "VIP" -> "VIP Luxury Mart Plans"
+                        else -> "All Mart Plans"
+                    },
+                    color = TextPrimary,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.Verified,
+                    contentDescription = null,
+                    tint = EmeraldLight,
+                    modifier = Modifier.size(14.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = "Trusted Daily Payout",
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        // --- 10 INVESTMENT CARDS LIST ---
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item {
-                Spacer(modifier = Modifier.height(12.dp))
-                // Statutory Risk Disclosure Notice
-                FintechCard(
-                    backgroundColor = DarkSurfaceElevated,
-                    borderColor = DarkCardBorder
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = VipGold,
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Text(
-                            text = "Statutory Financial Disclosure: Financial instruments and growth portfolios carry market considerations. Historical yield performance does not imply guarantee.",
-                            color = TextSecondary,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp
-                        )
+            items(filteredProducts, key = { it.id }) { product ->
+                InvestmentProductCard(
+                    product = product,
+                    onInvestClick = {
+                        val available = wallet?.availableBalance ?: 0.0
+                        selectedProductToInvest = product
+                        showInsufficientBalanceDialog = available < product.price
                     }
-                }
-                Spacer(modifier = Modifier.height(16.dp))
+                )
             }
-
-            items(filteredPlans, key = { it.id }) { plan ->
-                FintechCard(
-                    modifier = Modifier.padding(bottom = 16.dp),
-                    backgroundColor = DarkSurface,
-                    borderColor = DarkCardBorder
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = EmeraldContainer
-                        ) {
-                            Text(
-                                text = "${plan.durationDays} DAYS TENURE",
-                                color = EmeraldLight,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                        Surface(
-                            shape = RoundedCornerShape(8.dp),
-                            color = VipGoldContainer
-                        ) {
-                            Text(
-                                text = "Risk: ${plan.riskLevel}",
-                                color = VipGold,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = plan.title,
-                        color = TextPrimary,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = plan.terms,
-                        color = TextSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-                    HorizontalDivider(color = DarkCardBorder)
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column {
-                            Text("Minimum Entry", color = TextSecondary, fontSize = 11.sp)
-                            Text(
-                                text = "₹" + String.format(Locale.US, "%,.2f", plan.minAmount),
-                                color = TextPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text("Expected Yield Target", color = TextSecondary, fontSize = 11.sp)
-                            Text(
-                                text = "${plan.expectedReturnRate}% Statutory",
-                                color = EmeraldPrimary,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    ARGrowthGradientButton(
-                        text = "Subscribe to Plan",
-                        onClick = { selectedPlanToInvest = plan },
-                        testTag = "invest_button_${plan.id}"
-                    )
-                }
-            }
-
-            item {
-                Spacer(modifier = Modifier.height(80.dp))
-            }
+            item { Spacer(modifier = Modifier.height(20.dp)) }
         }
     }
 
-    if (selectedPlanToInvest != null) {
-        val plan = selectedPlanToInvest!!
-        val available = wallet?.availableBalance ?: 0.0
-        val canAfford = available >= plan.minAmount
-
+    // Insufficient Balance Dialog
+    if (showInsufficientBalanceDialog && selectedProductToInvest != null) {
+        val prod = selectedProductToInvest!!
         AlertDialog(
-            onDismissRequest = { selectedPlanToInvest = null },
-            title = {
-                Text("Confirm Subscription", color = TextPrimary, fontWeight = FontWeight.Bold)
-            },
+            onDismissRequest = { showInsufficientBalanceDialog = false },
+            title = { Text("Recharge Required", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     Text(
-                        text = "You are subscribing to ${plan.title} for a duration of ${plan.durationDays} days.",
+                        text = "To activate ${prod.title}, you need ₹${String.format(Locale.US, "%,.2f", prod.price)}.",
+                        color = TextPrimary,
+                        fontSize = 14.sp
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = "Available balance: ₹${String.format(Locale.US, "%,.2f", wallet?.availableBalance ?: 0.0)}",
                         color = TextSecondary,
                         fontSize = 13.sp
                     )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        text = "Amount: ₹${String.format(Locale.US, "%,.2f", plan.minAmount)}",
-                        color = EmeraldPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Your Available Balance: ₹${String.format(Locale.US, "%,.2f", available)}",
-                        color = if (canAfford) TextSecondary else Color(0xFFF87171),
-                        fontSize = 12.sp
-                    )
-                    if (!canAfford) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = "Insufficient funds in available wallet. Please deposit first.",
-                            color = Color(0xFFF87171),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
                 }
             },
             confirmButton = {
-                TextButton(
+                Button(
                     onClick = {
-                        isInvesting = true
-                        repository.investInPlan(
-                            userId = userId,
-                            plan = plan,
-                            amount = plan.minAmount
-                        ) { success, msg ->
-                            isInvesting = false
-                            selectedPlanToInvest = null
-                            investResult = msg
-                        }
+                        showInsufficientBalanceDialog = false
+                        onNavigateToDeposit()
                     },
-                    enabled = canAfford && !isInvesting
+                    colors = ButtonDefaults.buttonColors(containerColor = PinkPrimary)
                 ) {
-                    if (isInvesting) {
-                        CircularProgressIndicator(modifier = Modifier.size(16.dp), color = EmeraldPrimary)
-                    } else {
-                        Text("Confirm", color = if (canAfford) EmeraldPrimary else TextSecondary, fontWeight = FontWeight.Bold)
-                    }
+                    Text("Recharge Now", color = Color.White, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { selectedPlanToInvest = null }) {
+                TextButton(onClick = { showInsufficientBalanceDialog = false }) {
                     Text("Cancel", color = TextSecondary)
                 }
             },
@@ -321,17 +356,340 @@ fun PlansScreen(
         )
     }
 
-    if (investResult != null) {
+    // Confirm Investment Dialog
+    if (selectedProductToInvest != null && !showInsufficientBalanceDialog) {
+        val prod = selectedProductToInvest!!
         AlertDialog(
-            onDismissRequest = { investResult = null },
-            title = { Text("Portfolio Subscription", color = TextPrimary, fontWeight = FontWeight.Bold) },
-            text = { Text(investResult!!, color = TextSecondary) },
+            onDismissRequest = { selectedProductToInvest = null },
+            title = { Text("Confirm Plan Activation", color = TextPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text("Plan: ${prod.title}", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Price: ₹${String.format(Locale.US, "%,.2f", prod.price)}", color = VipGoldLight, fontWeight = FontWeight.Bold)
+                    Text("Daily Income: ₹${String.format(Locale.US, "%,.2f", prod.dailyEarnings)}", color = PinkSoft, fontWeight = FontWeight.Bold)
+                    Text("Total Income: ₹${String.format(Locale.US, "%,.2f", prod.totalIncome)}", color = EmeraldLight, fontWeight = FontWeight.Bold)
+                    Text("Duration: ${prod.durationText}", color = TextSecondary)
+                }
+            },
             confirmButton = {
-                TextButton(onClick = { investResult = null }) {
-                    Text("OK", color = EmeraldPrimary, fontWeight = FontWeight.Bold)
+                Button(
+                    onClick = {
+                        val plan = GrowthPlan(
+                            id = prod.id,
+                            title = prod.title,
+                            category = prod.category,
+                            minAmount = prod.price,
+                            durationDays = prod.days,
+                            expectedReturnRate = (prod.totalIncome / prod.price) * 100
+                        )
+                        repository.investInPlan(userId, plan, prod.price) { success, msg ->
+                            if (success) {
+                                repository.investInProduct(userId, prod) { _, _ -> }
+                            }
+                            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                            selectedProductToInvest = null
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (prod.isVip) VipGold else PinkPrimary
+                    )
+                ) {
+                    Text(
+                        "Confirm & Invest",
+                        color = if (prod.isVip) Color(0xFF281800) else Color.White,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedProductToInvest = null }) {
+                    Text("Cancel", color = TextSecondary)
                 }
             },
             containerColor = DarkSurfaceElevated
         )
     }
 }
+
+@Composable
+fun InvestmentProductCard(
+    product: InvestmentProduct,
+    onInvestClick: () -> Unit
+) {
+    val borderColor = if (product.isVip) VipGold.copy(alpha = 0.65f) else DarkCardBorder
+    val accentBrush = if (product.isVip) {
+        Brush.horizontalGradient(listOf(VipGoldDark, VipGold, VipGoldLight))
+    } else {
+        Brush.horizontalGradient(listOf(EmeraldDark, PinkPrimary, EmeraldLight))
+    }
+    val roiMultiple = if (product.price > 0) product.totalIncome / product.price else 0.0
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("plan_card_${product.id}"),
+        shape = RoundedCornerShape(20.dp),
+        color = DarkSurface,
+        border = BorderStroke(1.2.dp, borderColor)
+    ) {
+        Column {
+            // Product Banner Photo with Overlays
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(175.dp)
+            ) {
+                Image(
+                    painter = painterResource(
+                        id = if (product.imageRes != 0) product.imageRes else R.drawable.img_plan_dairymilk_bar
+                    ),
+                    contentDescription = product.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+
+                // Soft bottom berry scrim for clean contrast
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(72.dp)
+                        .align(Alignment.BottomCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, DarkSurface)
+                            )
+                        )
+                )
+
+                // Top-left Badge Row: VIP/NORMAL badge + optional tag
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = if (product.isVip) VipGold else PinkPrimary
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            if (product.isVip) {
+                                Icon(
+                                    imageVector = Icons.Default.Star,
+                                    contentDescription = null,
+                                    tint = Color(0xFF281800),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                            }
+                            Text(
+                                text = product.vipBadge,
+                                color = if (product.isVip) Color(0xFF281800) else Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+
+                    if (product.badgeText.isNotEmpty()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (product.isVip) PinkHot else Color(0xFF3A152E)
+                        ) {
+                            Text(
+                                text = product.badgeText,
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+                }
+
+                // Top-right Duration Badge
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Black.copy(alpha = 0.72f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f))
+                ) {
+                    Text(
+                        text = product.durationText,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    )
+                }
+
+                // Bottom-left mini brand tag
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = if (product.isVip) VipGoldContainerColor else EmeraldContainer,
+                        modifier = Modifier.size(18.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = Icons.Default.Verified,
+                                contentDescription = null,
+                                tint = if (product.isVip) VipGoldLight else PinkSoft,
+                                modifier = Modifier.size(12.dp)
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "A.R Mart Verified",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+
+            // Card Body
+            Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = product.title,
+                            color = TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        if (product.tagline.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = product.tagline,
+                                color = TextSecondary,
+                                fontSize = 12.sp
+                            )
+                        }
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (product.isVip) VipGoldContainerColor else EmeraldContainer
+                    ) {
+                        Text(
+                            text = String.format(Locale.US, "%.1fx", roiMultiple),
+                            color = if (product.isVip) VipGoldLight else PinkSoft,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Sleek 2x2 Metrics Panel
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = DarkSurfaceElevated,
+                    border = BorderStroke(1.dp, DarkCardBorder.copy(alpha = 0.7f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text("PRICE", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "₹" + String.format(Locale.US, "%,.0f", product.price),
+                                    color = VipGoldLight,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("DAILY INCOME", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "+₹" + String.format(Locale.US, "%,.0f", product.dailyEarnings),
+                                    color = if (product.isVip) VipGold else PinkSoft,
+                                    fontSize = 17.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text("CYCLE", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "${product.days} Days",
+                                    color = TextPrimary,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("TOTAL RETURN", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "₹" + String.format(Locale.US, "%,.0f", product.totalIncome),
+                                    color = EmeraldLight,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Gradient Invest Button (Pink for Normal, Gold for VIP)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(accentBrush)
+                        .clickable { onInvestClick() }
+                        .testTag("invest_now_button_${product.id}"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = if (product.isVip) "Activate VIP Plan" else "Invest Now",
+                        color = if (product.isVip) Color(0xFF281800) else Color.White,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+        }
+    }
+}
+
+private val VipGoldContainerColor = Color(0xFF3D2508)

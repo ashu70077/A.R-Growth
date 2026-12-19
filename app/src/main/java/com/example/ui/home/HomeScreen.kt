@@ -1,5 +1,9 @@
 package com.example.ui.home
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -23,38 +27,38 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AdminPanelSettings
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.CardGiftcard
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CurrencyRupee
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Headphones
-import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.HeadsetMic
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Payment
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Savings
-import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Task
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +70,6 @@ import com.example.data.model.TransactionRecord
 import com.example.data.model.UserProfile
 import com.example.data.model.UserWallet
 import com.example.ui.common.FintechCard
-import com.example.ui.common.StatusChip
 import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkCardBorder
 import com.example.ui.theme.DarkSurface
@@ -79,7 +82,6 @@ import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.VipGold
 import com.example.ui.theme.VipGoldContainer
-import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -97,541 +99,480 @@ fun HomeScreen(
     onNavigateToSupport: () -> Unit,
     onNavigateToNotifications: () -> Unit,
     onNavigateToProfile: () -> Unit,
-    onNavigateToAdmin: () -> Unit
+    onNavigateToAdmin: () -> Unit,
+    onNavigateToHoldings: (() -> Unit)? = null
 ) {
+    val context = LocalContext.current
     val unreadNotifsCount = notifications.count { !it.isRead }
-    val available = wallet?.availableBalance ?: 0.0
-    val pending = wallet?.pendingBalance ?: 0.0
-    val total = available + pending
+    val referralCode = userProfile.referralCode.ifEmpty { "ARG" + userProfile.userId.take(6).uppercase() }
+    val inviteUrl = "https://argrowth.in/register?ref=$referralCode"
 
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
             .background(DarkBackground)
-            .verticalScroll(rememberScrollState())
-            .padding(bottom = 80.dp)
     ) {
-        // --- TOP BAR ---
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(bottom = 80.dp)
         ) {
+            // --- TOP HEADER (Matching Screenshot 2 & 3) ---
             Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable { onNavigateToProfile() }
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { onNavigateToProfile() }
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_armart_logo),
+                        contentDescription = "A.R Mart Logo",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column {
+                        Text(
+                            text = "Hi, ${userProfile.nickname.ifEmpty { userProfile.fullName.ifEmpty { "Ashu" } }}",
+                            color = TextPrimary,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Welcome to A.R Mart",
+                            color = TextSecondary,
+                            fontSize = 13.sp
+                        )
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    // Owner-Only Secret Admin Shield (Strictly hidden from others)
+                    val isOwner = userProfile.role == "ADMIN" ||
+                            userProfile.email.equals("a7007718522@gmail.com", ignoreCase = true) ||
+                            userProfile.mobile.contains("7007718522")
+                    if (isOwner) {
+                        IconButton(
+                            onClick = onNavigateToAdmin,
+                            modifier = Modifier.testTag("admin_shortcut_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.AdminPanelSettings,
+                                contentDescription = "Admin Panel",
+                                tint = VipGold
+                            )
+                        }
+                    }
+
+                    // Support Pill Button (Matching Screenshot 3 top right)
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF3A152E),
+                        border = BorderStroke(1.dp, Color(0xFF6B2652)),
+                        modifier = Modifier.clickable { onNavigateToSupport() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Headphones,
+                                contentDescription = "Support",
+                                tint = Color.White,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Support",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+            }
+
+            // --- HERO BANNER: "Invite Friends Earn Rewards" (Matching Screenshot 2 & 3) ---
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(22.dp)),
+                color = Color(0xFF4A1233)
             ) {
                 Box(
                     modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(EmeraldContainer),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ic_argrowth_logo_1791180217825),
-                        contentDescription = "Avatar",
-                        modifier = Modifier.size(36.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = "Hi, ${userProfile.fullName.ifEmpty { "A.R Investor" }}",
-                        color = TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "ID: ${userProfile.referralCode.ifEmpty { userProfile.userId.take(8) }}",
-                        color = TextSecondary,
-                        fontSize = 12.sp
-                    )
-                }
-            }
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Admin quick button if user has admin role or test mode
-                if (userProfile.role == "ADMIN" || userProfile.email == "a7007718522@gmail.com") {
-                    IconButton(
-                        onClick = onNavigateToAdmin,
-                        modifier = Modifier.testTag("admin_shortcut_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.AdminPanelSettings,
-                            contentDescription = "Admin Panel",
-                            tint = VipGold
-                        )
-                    }
-                }
-
-                // Notification Bell
-                IconButton(
-                    onClick = onNavigateToNotifications,
-                    modifier = Modifier.testTag("notifications_bell_button")
-                ) {
-                    BadgedBox(
-                        badge = {
-                            if (unreadNotifsCount > 0) {
-                                Badge(containerColor = EmeraldPrimary, contentColor = Color.Black) {
-                                    Text(unreadNotifsCount.toString())
-                                }
-                            }
-                        }
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = "Notifications",
-                            tint = TextPrimary
-                        )
-                    }
-                }
-            }
-        }
-
-        // --- HERO BANNER ---
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(DarkSurfaceElevated)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.hero_banner_argrowth_1791180241424),
-                contentDescription = "A.R Growth Wealth Platform",
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(140.dp),
-                contentScale = ContentScale.Crop
-            )
-            // Gradient Overlay
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                DarkBackground.copy(alpha = 0.85f),
-                                Color.Transparent
+                        .fillMaxWidth()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0xFFBE185D), Color(0xFF4A1233))
                             )
                         )
-                    )
-            )
-            Column(
-                modifier = Modifier
-                    .padding(16.dp)
-                    .align(Alignment.CenterStart)
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = EmeraldContainer
+                        .padding(20.dp)
                 ) {
-                    Text(
-                        text = "A.R GROWTH PVT. LTD.",
-                        color = EmeraldLight,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Financial Growth &\nWealth Portfolio",
-                    color = TextPrimary,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    lineHeight = 22.sp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.clickable { onNavigateToTeam() }
-                ) {
-                    Text(
-                        text = "Invite Friends & Earn",
-                        color = EmeraldPrimary,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                        contentDescription = null,
-                        tint = EmeraldPrimary,
-                        modifier = Modifier.size(14.dp)
-                    )
+                    Column {
+                        Text(
+                            text = "Invite Friends\nEarn Rewards",
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            lineHeight = 30.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            color = Color.White,
+                            modifier = Modifier.clickable { onNavigateToTeam() }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Invite now",
+                                    color = Color(0xFF9D174D),
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = null,
+                                    tint = Color(0xFF9D174D),
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                        }
+                    }
                 }
             }
-        }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-        // --- MAIN BALANCE CARD ---
-        FintechCard(
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .testTag("home_balance_card"),
-            backgroundColor = DarkSurfaceElevated,
-            borderColor = DarkCardBorder
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            // --- PRODUCT SHOWCASE BANNER: "Chosen Worldwide Trusted Worldwide" ---
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = DarkSurfaceElevated,
+                border = BorderStroke(1.dp, DarkCardBorder)
             ) {
-                Column {
-                    Text("Total Assets Balance", color = TextSecondary, fontSize = 12.sp)
-                    Text(
-                        text = "₹" + String.format(Locale.US, "%,.2f", total),
-                        color = TextPrimary,
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.ExtraBold
+                Box {
+                    Image(
+                        painter = painterResource(id = R.drawable.img_plan_dairymilk_bar),
+                        contentDescription = "A.R Mart Premium Collection",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(170.dp),
+                        contentScale = ContentScale.Crop
                     )
-                }
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = VipGoldContainer,
-                    border = BorderStroke(1.dp, VipGold.copy(alpha = 0.4f)),
-                    modifier = Modifier.clickable { onNavigateToVip() }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    // Text Overlay on top-right (Matching Screenshot 2 & 3)
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))
+                                )
+                            )
+                    )
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 18.dp, end = 18.dp),
+                        horizontalAlignment = Alignment.End
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Diamond,
-                            contentDescription = null,
-                            tint = VipGold,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "VIP ${userProfile.vipLevel}",
-                            color = VipGold,
-                            fontSize = 12.sp,
+                            text = "Chosen Worldwide",
+                            color = Color.White,
+                            fontSize = 17.sp,
                             fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "Trusted Worldwide",
+                            color = Color(0xFFE2E8F0),
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = DarkCardBorder)
-            Spacer(modifier = Modifier.height(14.dp))
 
+            // --- 4 MAIN QUICK ACTIONS (Recharge, Withdraw, Team, VIP) ---
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Column {
-                    Text("Available Balance", color = TextSecondary, fontSize = 12.sp)
-                    Text(
-                        text = "₹" + String.format(Locale.US, "%,.2f", available),
-                        color = EmeraldPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Pending Balance", color = TextSecondary, fontSize = 12.sp)
-                    Text(
-                        text = "₹" + String.format(Locale.US, "%,.2f", pending),
-                        color = TextSecondary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        // --- 4 MAIN ACTION BUTTONS (Deposit, Withdraw, Plans, VIP) ---
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            MainActionButton(
-                label = "Deposit",
-                icon = Icons.Default.CurrencyRupee,
-                iconTint = EmeraldPrimary,
-                containerColor = EmeraldContainer,
-                onClick = onNavigateToDeposit,
-                testTag = "home_deposit_action"
-            )
-            MainActionButton(
-                label = "Withdraw",
-                icon = Icons.Default.AccountBalanceWallet,
-                iconTint = Color(0xFF60A5FA),
-                containerColor = Color(0xFF1E293B),
-                onClick = onNavigateToWithdraw,
-                testTag = "home_withdraw_action"
-            )
-            MainActionButton(
-                label = "Plans",
-                icon = Icons.Default.TrendingUp,
-                iconTint = VipGold,
-                containerColor = VipGoldContainer,
-                onClick = onNavigateToPlans,
-                testTag = "home_plans_action"
-            )
-            MainActionButton(
-                label = "VIP Tier",
-                icon = Icons.Default.Diamond,
-                iconTint = Color(0xFFA78BFA),
-                containerColor = Color(0xFF2E1065),
-                onClick = onNavigateToVip,
-                testTag = "home_vip_action"
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // --- VIP PROGRESS BAR CARD ---
-        FintechCard(
-            modifier = Modifier
-                .padding(horizontal = 20.dp)
-                .clickable { onNavigateToVip() },
-            backgroundColor = DarkSurface,
-            borderColor = DarkCardBorder
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.Diamond,
-                        contentDescription = null,
-                        tint = VipGold,
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "VIP Level ${userProfile.vipLevel}",
-                        color = TextPrimary,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-                Text(
-                    text = "Upgrade >",
-                    color = EmeraldPrimary,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            val progress = ((total / 10000.0).coerceIn(0.0, 1.0)).toFloat()
-            LinearProgressIndicator(
-                progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(3.dp)),
-                color = EmeraldPrimary,
-                trackColor = DarkSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = "Deposit ₹${String.format(Locale.US, "%,.2f", (10000.0 - total).coerceAtLeast(0.0))} more to reach VIP ${userProfile.vipLevel + 1}",
-                color = TextSecondary,
-                fontSize = 12.sp
-            )
-        }
-
-        Spacer(modifier = Modifier.height(20.dp))
-
-        // --- QUICK ACTIVITY CENTER ---
-        Text(
-            text = "Activity Center",
-            color = TextPrimary,
-            fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.padding(horizontal = 20.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-            ActivityRowItem(
-                title = "Lucky Wheel & Rewards",
-                subtitle = "Spin daily for instant cash prizes",
-                icon = Icons.Default.CardGiftcard,
-                iconColor = VipGold,
-                onClick = onNavigateToRewards,
-                testTag = "activity_rewards_item"
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ActivityRowItem(
-                title = "Team & Referrals",
-                subtitle = "Share invite link & earn team commission",
-                icon = Icons.Default.Groups,
-                iconColor = EmeraldLight,
-                onClick = onNavigateToTeam,
-                testTag = "activity_team_item"
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ActivityRowItem(
-                title = "Wallet & Ledger",
-                subtitle = "View balances, deposits, and statements",
-                icon = Icons.Default.AccountBalanceWallet,
-                iconColor = Color(0xFF38BDF8),
-                onClick = onNavigateToWallet,
-                testTag = "activity_wallet_item"
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ActivityRowItem(
-                title = "Help & Support Center",
-                subtitle = "FAQs, customer service & tickets",
-                icon = Icons.Default.Headphones,
-                iconColor = Color(0xFFF472B6),
-                onClick = onNavigateToSupport,
-                testTag = "activity_support_item"
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // --- RECENT TRANSACTIONS ---
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Recent Transactions",
-                color = TextPrimary,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = "View All",
-                color = EmeraldPrimary,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.clickable { onNavigateToWallet() }
-            )
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-
-        if (transactions.isEmpty()) {
-            FintechCard(
-                modifier = Modifier.padding(horizontal = 20.dp),
-                backgroundColor = DarkSurfaceElevated
+                    .padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.History,
-                        contentDescription = null,
-                        tint = TextSecondary,
-                        modifier = Modifier.size(32.dp)
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text("No transactions yet", color = TextSecondary, fontSize = 14.sp)
-                }
+                QuickCircleAction(
+                    label = "Recharge",
+                    icon = Icons.Default.CurrencyRupee,
+                    gradientColors = listOf(Color(0xFFEC4899), Color(0xFFBE185D)),
+                    onClick = onNavigateToDeposit,
+                    testTag = "home_quick_recharge"
+                )
+                QuickCircleAction(
+                    label = "Withdraw",
+                    icon = Icons.Default.AccountBalanceWallet,
+                    gradientColors = listOf(Color(0xFF38BDF8), Color(0xFF0284C7)),
+                    onClick = onNavigateToWithdraw,
+                    testTag = "home_quick_withdraw"
+                )
+                QuickCircleAction(
+                    label = "Team",
+                    icon = Icons.Default.Groups,
+                    gradientColors = listOf(Color(0xFF60A5FA), Color(0xFF2563EB)),
+                    onClick = onNavigateToTeam,
+                    testTag = "home_quick_team"
+                )
+                QuickCircleAction(
+                    label = "VIP",
+                    icon = Icons.Default.Diamond,
+                    gradientColors = listOf(Color(0xFFF59E0B), Color(0xFFD97706)),
+                    onClick = onNavigateToVip,
+                    testTag = "home_quick_vip"
+                )
             }
-        } else {
-            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
-                transactions.take(3).forEach { tx ->
-                    FintechCard(
-                        modifier = Modifier.padding(bottom = 8.dp),
-                        backgroundColor = DarkSurfaceElevated
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // --- SECTION TITLE: Green Bar + "Activity Center" ---
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(4.dp)
+                        .height(18.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(EmeraldPrimary)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Activity Center",
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // --- ACTIVITY CENTER CARDS (Matching Screenshot 2) ---
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // 1. Invite link (Activation reward ₹100 + COPY button)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    color = DarkSurface,
+                    border = BorderStroke(1.dp, DarkCardBorder)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column {
-                                Text(
-                                    text = tx.description.ifEmpty { tx.type },
-                                    color = TextPrimary,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = tx.id,
-                                    color = TextSecondary,
-                                    fontSize = 11.sp
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Color(0xFF4A1233)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Groups,
+                                    contentDescription = null,
+                                    tint = EmeraldPrimary,
+                                    modifier = Modifier.size(24.dp)
                                 )
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                val prefix = if (tx.type == "WITHDRAWAL" || tx.type == "PLAN_INVEST") "-₹" else "+₹"
-                                val color = if (tx.type == "WITHDRAWAL" || tx.type == "PLAN_INVEST") Color(0xFFF87171) else EmeraldPrimary
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
                                 Text(
-                                    text = "$prefix${String.format(Locale.US, "%,.2f", tx.amount)}",
-                                    color = color,
+                                    text = "Invite link",
+                                    color = Color.White,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Bold
                                 )
-                                StatusChip(status = tx.status)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Activation reward ₹100",
+                                    color = EmeraldPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
                             }
+                        }
+
+                        Button(
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = ClipData.newPlainText("Invite Link", inviteUrl)
+                                clipboard.setPrimaryClip(clip)
+                                Toast.makeText(context, "Invitation link copied! Friends get ₹100 activation reward.", Toast.LENGTH_SHORT).show()
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4A1233)),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, Color(0xFF9D174D)),
+                            modifier = Modifier.testTag("copy_invite_link_button")
+                        ) {
+                            Text(
+                                text = "COPY",
+                                color = EmeraldPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
+
+                // 2. Lucky wheel (Win rate 100%)
+                ActivityNavCard(
+                    title = "Lucky wheel",
+                    subtitle = "Win rate 100%",
+                    icon = Icons.Default.CardGiftcard,
+                    iconContainerColor = Color(0xFF7C2D12),
+                    iconTint = Color(0xFFF97316),
+                    onClick = onNavigateToRewards,
+                    testTag = "activity_lucky_wheel"
+                )
+
+                // 3. Task rewards (Earn extra every day)
+                ActivityNavCard(
+                    title = "Task rewards",
+                    subtitle = "Earn extra every day",
+                    icon = Icons.Default.Task,
+                    iconContainerColor = Color(0xFF1E3A5F),
+                    iconTint = Color(0xFF38BDF8),
+                    onClick = onNavigateToRewards,
+                    testTag = "activity_task_rewards"
+                )
+
+                // 4. Daily sign in (Check in wins rewards)
+                ActivityNavCard(
+                    title = "Daily sign in",
+                    subtitle = "Check in wins rewards",
+                    icon = Icons.Default.CalendarToday,
+                    iconContainerColor = Color(0xFF581C87),
+                    iconTint = Color(0xFFA855F7),
+                    onClick = onNavigateToRewards,
+                    testTag = "activity_daily_signin"
+                )
+
+                // 5. Investment Portfolio (Holdings & Returns)
+                ActivityNavCard(
+                    title = "Investment Portfolio",
+                    subtitle = "Holdings & transaction history",
+                    icon = Icons.Default.TrendingUp,
+                    iconContainerColor = Color(0xFF4A1233),
+                    iconTint = EmeraldPrimary,
+                    onClick = { onNavigateToHoldings?.invoke() ?: onNavigateToPlans() },
+                    testTag = "activity_holdings_dashboard"
+                )
             }
+        }
+
+        // --- FLOATING SUPPORT ACTION BUTTON (Matching Screenshot 2 bottom right) ---
+        FloatingActionButton(
+            onClick = onNavigateToSupport,
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(end = 20.dp, bottom = 80.dp)
+                .size(54.dp)
+                .testTag("home_floating_support_fab"),
+            containerColor = Color.White,
+            contentColor = EmeraldPrimary,
+            shape = CircleShape
+        ) {
+            Icon(
+                imageVector = Icons.Default.HeadsetMic,
+                contentDescription = "Customer Support",
+                tint = EmeraldPrimary,
+                modifier = Modifier.size(26.dp)
+            )
         }
     }
 }
 
 @Composable
-fun MainActionButton(
+fun QuickCircleAction(
     label: String,
-    icon: ImageVector,
-    iconTint: Color,
-    containerColor: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    gradientColors: List<Color>,
     onClick: () -> Unit,
     testTag: String
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
+    Surface(
         modifier = Modifier
+            .width(80.dp)
+            .height(96.dp)
             .clickable { onClick() }
-            .testTag(testTag)
+            .testTag(testTag),
+        color = DarkSurface,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, DarkCardBorder)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .size(60.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(containerColor),
-            contentAlignment = Alignment.Center
+                .fillMaxSize()
+                .padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(28.dp)
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(gradientColors)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = Color.White,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = label,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = label,
-            color = TextPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
-        )
     }
 }
 
 @Composable
-fun ActivityRowItem(
+fun ActivityNavCard(
     title: String,
     subtitle: String,
-    icon: ImageVector,
-    iconColor: Color,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconContainerColor: Color,
+    iconTint: Color,
     onClick: () -> Unit,
     testTag: String
 ) {
@@ -640,29 +581,27 @@ fun ActivityRowItem(
             .fillMaxWidth()
             .clickable { onClick() }
             .testTag(testTag),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = DarkSurface,
         border = BorderStroke(1.dp, DarkCardBorder)
     ) {
         Row(
-            modifier = Modifier
-                .padding(14.dp)
-                .fillMaxWidth(),
+            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(iconColor.copy(alpha = 0.15f)),
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(iconContainerColor),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = iconColor,
+                        tint = iconTint,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -670,10 +609,11 @@ fun ActivityRowItem(
                 Column {
                     Text(
                         text = title,
-                        color = TextPrimary,
+                        color = Color.White,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = subtitle,
                         color = TextSecondary,
@@ -681,11 +621,12 @@ fun ActivityRowItem(
                     )
                 }
             }
+
             Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                imageVector = Icons.Default.KeyboardArrowRight,
                 contentDescription = null,
                 tint = TextSecondary,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
     }

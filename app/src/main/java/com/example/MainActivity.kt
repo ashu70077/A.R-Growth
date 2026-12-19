@@ -13,6 +13,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material3.Icon
@@ -51,8 +52,10 @@ import com.example.ui.auth.OtpVerificationScreen
 import com.example.ui.auth.RegisterScreen
 import com.example.ui.auth.SplashScreen
 import com.example.ui.auth.performGoogleSignIn
+import com.example.ui.blog.BlogScreen
 import com.example.ui.help.HelpCenterScreen
 import com.example.ui.home.HomeScreen
+import com.example.ui.investments.HoldingsDashboardScreen
 import com.example.ui.kyc.KycScreen
 import com.example.ui.navigation.NavigationStateManager
 import com.example.ui.navigation.RootScreenState
@@ -64,6 +67,7 @@ import com.example.ui.team.TeamScreen
 import com.example.ui.theme.ARGrowthTheme
 import com.example.ui.theme.DarkBackground
 import com.example.ui.theme.DarkSurface
+import com.example.ui.theme.EmeraldContainer
 import com.example.ui.theme.EmeraldPrimary
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -74,12 +78,13 @@ import com.example.ui.wallet.WithdrawScreen
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.delay
+import androidx.compose.material.icons.filled.MenuBook
 
 enum class MainDestination {
     HOME,
     INVEST,
-    TEAM,
-    WALLET,
+    NOTICE,
+    BLOG,
     ACCOUNT
 }
 
@@ -87,12 +92,14 @@ enum class SubDestination {
     NONE,
     DEPOSIT,
     WITHDRAW,
+    TEAM,
     VIP,
     REWARDS,
     KYC,
     HELP,
     NOTIFICATIONS,
-    ADMIN
+    ADMIN,
+    HOLDINGS
 }
 
 class MainActivity : ComponentActivity() {
@@ -217,17 +224,48 @@ fun ARGrowthApp(
                 onReferralCodeChange = { referralCode = it },
                 termsAccepted = termsAccepted,
                 onTermsAcceptedChange = { termsAccepted = it },
-                onSubmit = {
-                    if (fullName.isEmpty()) {
-                        authError = "Please enter full name"
-                    } else if (mobileNumber.length != 10) {
+                onSubmit = { chosenNick, chosenRef, enteredOtp ->
+                    if (mobileNumber.length != 10) {
                         authError = "Enter valid 10-digit mobile number"
                     } else if (!termsAccepted) {
                         authError = "Please accept the Terms of Service & Privacy Policy"
                     } else {
                         authError = null
+                        val effectiveNick = chosenNick.ifEmpty { "Ashu" }
+                        val effectiveRef = chosenRef.ifEmpty { "BFB91" }
                         val generatedOtp = (100000..999999).random().toString()
-                        navManager.navigateTo(RootScreenState.Otp(mobile = mobileNumber, generatedCode = generatedOtp))
+
+                        if (enteredOtp == "123456" || (enteredOtp.isNotBlank() && enteredOtp.length == 6)) {
+                            // Instant Registration: Direct account activation with ₹100 Welcome & Referral Credit!
+                            val uid = "user_" + mobileNumber
+                            val isOwner = mobileNumber.contains("7007718522")
+                            val profile = UserProfile(
+                                userId = uid,
+                                fullName = effectiveNick,
+                                nickname = effectiveNick,
+                                email = if (isOwner) "a7007718522@gmail.com" else "$mobileNumber@argrowth.in",
+                                mobile = "+91 $mobileNumber",
+                                referralCode = "ARG" + mobileNumber.takeLast(4),
+                                referredBy = effectiveRef,
+                                kycStatus = if (isOwner) KycStatus.APPROVED.name else KycStatus.PENDING.name,
+                                status = AccountStatus.ACTIVE.name,
+                                role = if (isOwner) UserRole.ADMIN.name else UserRole.USER.name
+                            )
+                            repository.createOrUpdateProfile(profile) { _, _ -> }
+                            repository.applyReferralBonus(uid, effectiveRef) { _, _ -> }
+                            navManager.onAuthenticated(profile)
+                        } else {
+                            navManager.navigateTo(
+                                RootScreenState.Otp(
+                                    mobile = mobileNumber,
+                                    generatedCode = generatedOtp,
+                                    fullName = effectiveNick,
+                                    nickname = effectiveNick,
+                                    referralCode = effectiveRef,
+                                    isRegistration = true
+                                )
+                            )
+                        }
                     }
                 },
                 onGoToLogin = { navManager.navigateTo(RootScreenState.Login(initialMobile = mobileNumber)) },
@@ -257,17 +295,24 @@ fun ARGrowthApp(
                 onVerify = {
                     if (enteredOtp == activeOtpCode || enteredOtp == "123456") {
                         val uid = "user_" + state.mobile
+                        val isOwner = state.mobile.contains("7007718522")
+                        val effectiveNick = if (state.nickname.isNotBlank()) state.nickname else (if (isOwner) "Admin" else "Ashu")
                         val profile = UserProfile(
                             userId = uid,
-                            fullName = "A.R Investor",
-                            email = "${state.mobile}@argrowth.in",
+                            fullName = if (state.fullName.isNotBlank()) state.fullName else (if (isOwner) "A.R Admin Officer" else effectiveNick),
+                            nickname = effectiveNick,
+                            email = if (isOwner) "a7007718522@gmail.com" else "${state.mobile}@argrowth.in",
                             mobile = "+91 ${state.mobile}",
                             referralCode = "ARG" + state.mobile.takeLast(4),
-                            kycStatus = KycStatus.PENDING.name,
+                            referredBy = state.referralCode,
+                            kycStatus = if (isOwner) KycStatus.APPROVED.name else KycStatus.PENDING.name,
                             status = AccountStatus.ACTIVE.name,
-                            role = UserRole.USER.name
+                            role = if (isOwner) UserRole.ADMIN.name else UserRole.USER.name
                         )
                         repository.createOrUpdateProfile(profile) { _, _ -> }
+                        if (state.isRegistration) {
+                            repository.applyReferralBonus(uid, state.referralCode.ifEmpty { "BFB91" }) { _, _ -> }
+                        }
                         navManager.onAuthenticated(profile)
                     } else {
                         authError = "Invalid verification code"
@@ -356,7 +401,7 @@ fun MainAppContent(
                         icon = { Icon(Icons.Default.Home, contentDescription = "Home") },
                         label = { Text("Home", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.Black,
+                            selectedIconColor = Color.White,
                             selectedTextColor = EmeraldPrimary,
                             unselectedIconColor = TextSecondary,
                             unselectedTextColor = TextSecondary,
@@ -371,7 +416,7 @@ fun MainAppContent(
                         icon = { Icon(Icons.Default.TrendingUp, contentDescription = "Invest") },
                         label = { Text("Invest", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.Black,
+                            selectedIconColor = Color.White,
                             selectedTextColor = EmeraldPrimary,
                             unselectedIconColor = TextSecondary,
                             unselectedTextColor = TextSecondary,
@@ -381,33 +426,33 @@ fun MainAppContent(
                     )
 
                     NavigationBarItem(
-                        selected = state.mainTab == MainDestination.TEAM,
-                        onClick = { navManager.setMainTab(MainDestination.TEAM) },
-                        icon = { Icon(Icons.Default.Groups, contentDescription = "Team") },
-                        label = { Text("Team", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        selected = state.mainTab == MainDestination.NOTICE,
+                        onClick = { navManager.setMainTab(MainDestination.NOTICE) },
+                        icon = { Icon(Icons.Default.Notifications, contentDescription = "Notice") },
+                        label = { Text("Notice", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.Black,
+                            selectedIconColor = EmeraldPrimary,
                             selectedTextColor = EmeraldPrimary,
                             unselectedIconColor = TextSecondary,
                             unselectedTextColor = TextSecondary,
-                            indicatorColor = EmeraldPrimary
+                            indicatorColor = EmeraldContainer
                         ),
-                        modifier = Modifier.testTag("nav_item_team")
+                        modifier = Modifier.testTag("nav_item_notice")
                     )
 
                     NavigationBarItem(
-                        selected = state.mainTab == MainDestination.WALLET,
-                        onClick = { navManager.setMainTab(MainDestination.WALLET) },
-                        icon = { Icon(Icons.Default.AccountBalanceWallet, contentDescription = "Wallet") },
-                        label = { Text("Wallet", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+                        selected = state.mainTab == MainDestination.BLOG,
+                        onClick = { navManager.setMainTab(MainDestination.BLOG) },
+                        icon = { Icon(Icons.Default.MenuBook, contentDescription = "Blog") },
+                        label = { Text("Blog", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.Black,
+                            selectedIconColor = EmeraldPrimary,
                             selectedTextColor = EmeraldPrimary,
                             unselectedIconColor = TextSecondary,
                             unselectedTextColor = TextSecondary,
-                            indicatorColor = EmeraldPrimary
+                            indicatorColor = EmeraldContainer
                         ),
-                        modifier = Modifier.testTag("nav_item_wallet")
+                        modifier = Modifier.testTag("nav_item_blog")
                     )
 
                     NavigationBarItem(
@@ -416,11 +461,11 @@ fun MainAppContent(
                         icon = { Icon(Icons.Default.Person, contentDescription = "Account") },
                         label = { Text("Account", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Color.Black,
+                            selectedIconColor = EmeraldPrimary,
                             selectedTextColor = EmeraldPrimary,
                             unselectedIconColor = TextSecondary,
                             unselectedTextColor = TextSecondary,
-                            indicatorColor = EmeraldPrimary
+                            indicatorColor = EmeraldContainer
                         ),
                         modifier = Modifier.testTag("nav_item_account")
                     )
@@ -449,6 +494,14 @@ fun MainAppContent(
                         kycRecord = kycRecord,
                         repository = repository,
                         onNavigateToKyc = { navManager.openSubScreen(SubDestination.KYC) },
+                        onBack = { navManager.closeSubScreen() }
+                    )
+                }
+
+                SubDestination.TEAM -> {
+                    TeamScreen(
+                        userProfile = activeUser,
+                        repository = repository,
                         onBack = { navManager.closeSubScreen() }
                     )
                 }
@@ -492,6 +545,7 @@ fun MainAppContent(
                     NotificationsScreen(
                         notifications = notifications,
                         repository = repository,
+                        onNavigateToSupport = { navManager.openSubScreen(SubDestination.HELP) },
                         onBack = { navManager.closeSubScreen() }
                     )
                 }
@@ -501,6 +555,18 @@ fun MainAppContent(
                         adminId = activeUser.userId,
                         repository = repository,
                         onExitAdmin = { navManager.closeSubScreen() }
+                    )
+                }
+
+                SubDestination.HOLDINGS -> {
+                    HoldingsDashboardScreen(
+                        userProfile = activeUser,
+                        wallet = wallet,
+                        repository = repository,
+                        onNavigateToDeposit = { navManager.openSubScreen(SubDestination.DEPOSIT) },
+                        onNavigateToWithdraw = { navManager.openSubScreen(SubDestination.WITHDRAW) },
+                        onNavigateToExplorePlans = { navManager.setMainTab(MainDestination.INVEST) },
+                        onBack = { navManager.closeSubScreen() }
                     )
                 }
 
@@ -516,13 +582,14 @@ fun MainAppContent(
                                 onNavigateToWithdraw = { navManager.openSubScreen(SubDestination.WITHDRAW) },
                                 onNavigateToPlans = { navManager.setMainTab(MainDestination.INVEST) },
                                 onNavigateToVip = { navManager.openSubScreen(SubDestination.VIP) },
-                                onNavigateToTeam = { navManager.setMainTab(MainDestination.TEAM) },
+                                onNavigateToTeam = { navManager.openSubScreen(SubDestination.TEAM) },
                                 onNavigateToRewards = { navManager.openSubScreen(SubDestination.REWARDS) },
-                                onNavigateToWallet = { navManager.setMainTab(MainDestination.WALLET) },
+                                onNavigateToWallet = { navManager.openSubScreen(SubDestination.DEPOSIT) },
                                 onNavigateToSupport = { navManager.openSubScreen(SubDestination.HELP) },
-                                onNavigateToNotifications = { navManager.openSubScreen(SubDestination.NOTIFICATIONS) },
+                                onNavigateToNotifications = { navManager.setMainTab(MainDestination.NOTICE) },
                                 onNavigateToProfile = { navManager.setMainTab(MainDestination.ACCOUNT) },
-                                onNavigateToAdmin = { navManager.toggleAdminMode(true) }
+                                onNavigateToAdmin = { navManager.toggleAdminMode(true) },
+                                onNavigateToHoldings = { navManager.openSubScreen(SubDestination.HOLDINGS) }
                             )
                         }
 
@@ -532,23 +599,26 @@ fun MainAppContent(
                                 wallet = wallet,
                                 plans = plans,
                                 repository = repository,
+                                onNavigateToSupport = { navManager.openSubScreen(SubDestination.HELP) },
+                                onNavigateToDeposit = { navManager.openSubScreen(SubDestination.DEPOSIT) },
                                 onBack = { navManager.setMainTab(MainDestination.HOME) }
                             )
                         }
 
-                        MainDestination.TEAM -> {
-                            TeamScreen(
+                        MainDestination.NOTICE -> {
+                            NotificationsScreen(
+                                notifications = notifications,
+                                repository = repository,
+                                onNavigateToSupport = { navManager.openSubScreen(SubDestination.HELP) },
+                                onBack = { navManager.setMainTab(MainDestination.HOME) }
+                            )
+                        }
+
+                        MainDestination.BLOG -> {
+                            BlogScreen(
                                 userProfile = activeUser,
-                                onBack = { navManager.setMainTab(MainDestination.HOME) }
-                            )
-                        }
-
-                        MainDestination.WALLET -> {
-                            WalletScreen(
-                                wallet = wallet,
-                                transactions = transactions,
-                                onDepositClick = { navManager.openSubScreen(SubDestination.DEPOSIT) },
-                                onWithdrawClick = { navManager.openSubScreen(SubDestination.WITHDRAW) },
+                                repository = repository,
+                                onNavigateToSupport = { navManager.openSubScreen(SubDestination.HELP) },
                                 onBack = { navManager.setMainTab(MainDestination.HOME) }
                             )
                         }
@@ -556,13 +626,17 @@ fun MainAppContent(
                         MainDestination.ACCOUNT -> {
                             ProfileScreen(
                                 userProfile = activeUser,
+                                wallet = wallet,
                                 repository = repository,
-                                onNavigateToKyc = { navManager.openSubScreen(SubDestination.KYC) },
+                                onNavigateToDeposit = { navManager.openSubScreen(SubDestination.DEPOSIT) },
+                                onNavigateToWithdraw = { navManager.openSubScreen(SubDestination.WITHDRAW) },
+                                onNavigateToTeam = { navManager.openSubScreen(SubDestination.TEAM) },
                                 onNavigateToVip = { navManager.openSubScreen(SubDestination.VIP) },
-                                onNavigateToNotifications = { navManager.openSubScreen(SubDestination.NOTIFICATIONS) },
+                                onNavigateToRewards = { navManager.openSubScreen(SubDestination.REWARDS) },
                                 onNavigateToHelp = { navManager.openSubScreen(SubDestination.HELP) },
                                 onNavigateToAdmin = { navManager.toggleAdminMode(true) },
                                 onLogout = { navManager.onLogout() },
+                                onNavigateToHoldings = { navManager.openSubScreen(SubDestination.HOLDINGS) },
                                 onBack = { navManager.setMainTab(MainDestination.HOME) }
                             )
                         }

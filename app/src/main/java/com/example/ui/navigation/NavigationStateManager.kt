@@ -15,7 +15,14 @@ import java.util.ArrayDeque
 sealed class RootScreenState {
     data object Splash : RootScreenState()
     data class Login(val initialMobile: String = "") : RootScreenState()
-    data class Otp(val mobile: String, val generatedCode: String) : RootScreenState()
+    data class Otp(
+        val mobile: String,
+        val generatedCode: String,
+        val fullName: String = "",
+        val nickname: String = "",
+        val referralCode: String = "",
+        val isRegistration: Boolean = false
+    ) : RootScreenState()
     data class Register(val initialMobile: String = "") : RootScreenState()
     data object AdminLogin : RootScreenState()
     data class Main(

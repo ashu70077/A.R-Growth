@@ -433,11 +433,29 @@ fun DepositScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("UTR Reference / Transaction ID", color = TextSecondary, fontSize = 12.sp)
+                Text(
+                    text = "Generate Random UTR",
+                    color = EmeraldPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clickable {
+                        transactionRef = "UPI" + (100000000000L..999999999999L).random().toString()
+                    }
+                )
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+
             FintechTextField(
                 value = transactionRef,
                 onValueChange = { transactionRef = it },
                 label = "Payment UTR / Gateway Reference ID",
-                placeholder = "e.g. UPI Ref 32918239019",
+                placeholder = "e.g. UPI839102938102",
                 testTag = "deposit_reference_input"
             )
 
@@ -447,22 +465,24 @@ fun DepositScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
+            // Two Deposit Methods: Instant Credit vs Admin Audit
             ARGrowthGradientButton(
-                text = "Generate Order & Confirm",
+                text = "Instant Deposit & Credit (Direct)",
                 onClick = {
                     val amount = amountText.toDoubleOrNull() ?: 0.0
+                    val ref = transactionRef.ifEmpty { "UPI" + (100000000000L..999999999999L).random().toString() }
+                    transactionRef = ref
+
                     if (amount < 100.0) {
                         errorMessage = "Minimum deposit amount is ₹100"
-                    } else if (transactionRef.isEmpty()) {
-                        errorMessage = "Please enter Payment UTR / Transaction Reference number"
                     } else {
                         errorMessage = null
                         isCreatingOrder = true
-                        repository.createDepositOrder(
+                        repository.processDepositInstant(
                             userId = userId,
                             amount = amount,
                             paymentMethod = selectedMethod,
-                            reference = transactionRef
+                            reference = ref
                         ) { success, result ->
                             isCreatingOrder = false
                             if (success) {
@@ -474,8 +494,45 @@ fun DepositScreen(
                     }
                 },
                 isLoading = isCreatingOrder,
-                testTag = "submit_deposit_button"
+                testTag = "submit_deposit_instant_button"
             )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            OutlinedButton(
+                onClick = {
+                    val amount = amountText.toDoubleOrNull() ?: 0.0
+                    val ref = transactionRef.ifEmpty { "UTR" + (100000000000L..999999999999L).random().toString() }
+                    transactionRef = ref
+
+                    if (amount < 100.0) {
+                        errorMessage = "Minimum deposit amount is ₹100"
+                    } else {
+                        errorMessage = null
+                        isCreatingOrder = true
+                        repository.createDepositOrder(
+                            userId = userId,
+                            amount = amount,
+                            paymentMethod = selectedMethod,
+                            reference = ref
+                        ) { success, result ->
+                            isCreatingOrder = false
+                            if (success) {
+                                orderSubmittedTxId = "Order $result created. Pending Admin Audit."
+                            } else {
+                                errorMessage = result
+                            }
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, DarkCardBorder)
+            ) {
+                Text("Submit for Admin Verification", color = TextSecondary, fontSize = 14.sp)
+            }
         }
     }
 

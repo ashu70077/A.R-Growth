@@ -1,6 +1,6 @@
 {
-  "name": "A.R Growth",
-  "description": "A.R Growth Pvt. Ltd. fintech platform featuring user wallet, investments, VIP tiers, and secure admin panel.",
+  "name": "A.R Mart",
+  "description": "A.R Mart consumer dairy, chocolate, and retail investment platform with pink luxury design, normal & VIP plans, wallet, and referrals.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

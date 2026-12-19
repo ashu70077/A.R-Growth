@@ -2,33 +2,43 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary emerald green palette
-val EmeraldPrimary = Color(0xFF00E676)
-val EmeraldLight = Color(0xFF69F0AE)
-val EmeraldDark = Color(0xFF00B0FF)
-val EmeraldContainer = Color(0xFF0D3823)
-val OnEmeraldContainer = Color(0xFFA7F3D0)
+// Primary stylish Gulabi (Pink / Rose-Magenta) luxury Mart palette
+// Semantic token names retained for full compatibility across existing screens
+val EmeraldPrimary = Color(0xFFEC4899)      // Vibrant Rose-Pink (Gulabi)
+val EmeraldLight = Color(0xFFF472B6)        // Soft Blossom Pink
+val EmeraldDark = Color(0xFFBE185D)         // Deep Berry Magenta
+val EmeraldContainer = Color(0xFF4A1233)    // Rich Plum-Pink container
+val OnEmeraldContainer = Color(0xFFFCE7F3)  // Crisp Blush Pink text
 
-// Surface & Background dark slate/black palette
-val DarkBackground = Color(0xFF080F0B)
-val DarkSurface = Color(0xFF101C14)
-val DarkSurfaceElevated = Color(0xFF16251C)
-val DarkCardBorder = Color(0xFF22382A)
-val DarkSurfaceVariant = Color(0xFF1B2E22)
+// Dedicated Pink/Mart tokens for splash, plans, and highlights
+val PinkPrimary = Color(0xFFEC4899)
+val PinkHot = Color(0xFFF43F5E)
+val PinkSoft = Color(0xFFF9A8D4)
+val PinkGlow = Color(0xFFFF66B2)
+val PlumDeep = Color(0xFF1A0714)
+val BerrySurface = Color(0xFF280D20)
+val BerryCardBorder = Color(0xFF531E41)
+
+// Surface & Background rich rose-plum dark palette (gives pink luxury Mart vibe)
+val DarkBackground = Color(0xFF140610)      // Deep Velvet Plum-Pink
+val DarkSurface = Color(0xFF210B1A)         // Rich Rose-Berry Surface
+val DarkSurfaceElevated = Color(0xFF2E1125) // Elevated Berry Card
+val DarkCardBorder = Color(0xFF4E1F3E)      // Subtle Rose-Gold/Pink Border
+val DarkSurfaceVariant = Color(0xFF3A152E)  // Active Variant Surface
 
 // Text & Accents
-val TextPrimary = Color(0xFFF0FDF4)
-val TextSecondary = Color(0xFF94A3B8)
-val TextTertiary = Color(0xFF64748B)
+val TextPrimary = Color(0xFFFFF1F6)         // Warm Pearl-Pink White
+val TextSecondary = Color(0xFFD6A8C1)       // Soft Dusty Rose
+val TextTertiary = Color(0xFF9F6F8A)        // Muted Mauve
 
 // VIP Gold & Reward Highlights
-val VipGold = Color(0xFFF59E0B)
-val VipGoldLight = Color(0xFFFCD34D)
-val VipGoldDark = Color(0xFFB45309)
-val VipGoldContainer = Color(0xFF3B2806)
+val VipGold = Color(0xFFF5B731)             // Champagne Gold
+val VipGoldLight = Color(0xFFFDE68A)        // Soft Gold Shimmer
+val VipGoldDark = Color(0xFFB45309)         // Burnished Amber
+val VipGoldContainer = Color(0xFF3D2508)    // Luxury Gold-Berry Container
 
 // Functional colors
-val SuccessGreen = Color(0xFF10B981)
-val ErrorRed = Color(0xFFF43F5E)
+val SuccessGreen = Color(0xFF22C55E)
+val ErrorRed = Color(0xFFFF4D6D)
 val WarningOrange = Color(0xFFFB923C)
-val InfoBlue = Color(0xFF38BDF8)
+val InfoBlue = Color(0xFF60A5FA)

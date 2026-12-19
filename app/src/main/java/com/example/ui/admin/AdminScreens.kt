@@ -155,7 +155,7 @@ fun AdminPanelScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Default.AdminPanelSettings, contentDescription = null, tint = VipGold, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("A.R Growth Admin Console", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("A.R Mart Admin Console", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
                     Text("Secure Compliance & Audit Portal", color = VipGold, fontSize = 11.sp)
                 }
@@ -794,7 +794,7 @@ fun AdminPlansTab(
                     onClick = {
                         val newPlan = GrowthPlan(
                             id = "plan-" + System.currentTimeMillis().toString().takeLast(6),
-                            title = title.ifEmpty { "A.R Growth Alpha" },
+                            title = title.ifEmpty { "A.R Mart Alpha" },
                             category = category,
                             minAmount = minAmountText.toDoubleOrNull() ?: 1000.0,
                             durationDays = durationText.toIntOrNull() ?: 30,
